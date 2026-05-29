@@ -1,121 +1,173 @@
-function createCounter() {
+(async function () {
 
     if (document.getElementById("tally-counter-overlay"))
         return;
+
+    const data = await chrome.storage.local.get([
+        "count",
+        "visible",
+        "position"
+    ]);
 
     const counter = document.createElement("div");
 
     counter.id = "tally-counter-overlay";
 
-    counter.style.position = "fixed";
-    counter.style.top = "20px";
-    counter.style.right = "20px";
+    Object.assign(counter.style, {
+        position: "fixed",
+        zIndex: "2147483647",
 
-    counter.style.zIndex = "2147483647";
+        background: "transparent",
+        color: "rgba(0,0,0,0.25)",
 
-    counter.style.background = "#111";
-    counter.style.color = "white";
+        fontSize: "72px",
+        fontWeight: "700",
 
-    counter.style.padding = "12px 18px";
-    counter.style.borderRadius = "12px";
+        textShadow:
+            "1px 1px 2px rgba(255,255,255,0.3)",
 
-    counter.style.fontSize = "32px";
-    counter.style.fontWeight = "bold";
+        userSelect: "none",
+        cursor: "grab",
 
-    counter.style.boxShadow =
-        "0 2px 10px rgba(0,0,0,0.3)";
+        transition:
+            "opacity 0.2s ease"
+    });
 
-    counter.textContent = "0";
+    if (data.position) {
 
-    counter.style.background = "transparent";
-    counter.style.color = "rgba(0,0,0,0.25)";
-    counter.style.fontSize = "72px";
-    counter.style.fontWeight = "700";
-    counter.style.textShadow = "1px 1px 2px rgba(255,255,255,0.3)";
-    counter.style.pointerEvents = "none";
+        counter.style.left =
+            data.position.left;
 
-    document.body.appendChild(counter);
-}
+        counter.style.top =
+            data.position.top;
 
-async function updateCounter() {
+    } else {
 
-    const data =
-        await chrome.storage.local.get("count");
-
-    const counter =
-        document.getElementById(
-            "tally-counter-overlay"
-        );
-
-    if (counter) {
-        counter.textContent =
-            data.count || 0;
-    }
-}
-
-chrome.storage.onChanged.addListener((changes) => {
-
-    const counter =
-        document.getElementById(
-            "tally-counter-overlay"
-        );
-
-    if (!counter)
-        return;
-
-    if (changes.visible) {
-
-        counter.style.display =
-            changes.visible.newValue
-                ? "block"
-                : "none";
+        counter.style.bottom = "20px";
+        counter.style.right = "20px";
     }
 
-    if (changes.count) {
-
-        counter.textContent =
-            changes.count.newValue;
-    }
-});
-
-createCounter();
-updateCounter();
-applyVisibility();
-
-chrome.storage.onChanged.addListener(
-    (changes) => {
-
-        if (changes.count) {
-
-            const counter =
-                document.getElementById(
-                    "tally-counter-overlay"
-                );
-
-            if (counter) {
-
-                counter.textContent =
-                    changes.count.newValue;
-            }
-        }
-    }
-);
-
-async function applyVisibility() {
-
-    const data =
-        await chrome.storage.local.get("visible");
-
-    const counter =
-        document.getElementById(
-            "tally-counter-overlay"
-        );
-
-    if (!counter)
-        return;
+    counter.textContent =
+        data.count || 0;
 
     counter.style.display =
         data.visible === false
             ? "none"
             : "block";
-}
+
+    document.body.appendChild(counter);
+
+    let dragging = false;
+    let moved = false;
+
+    let offsetX = 0;
+    let offsetY = 0;
+
+    counter.addEventListener(
+        "mousedown",
+        (e) => {
+
+            dragging = true;
+            moved = false;
+
+            const rect =
+                counter.getBoundingClientRect();
+
+            offsetX =
+                e.clientX - rect.left;
+
+            offsetY =
+                e.clientY - rect.top;
+
+            counter.style.cursor =
+                "grabbing";
+
+            e.preventDefault();
+        }
+    );
+
+    document.addEventListener(
+        "mousemove",
+        (e) => {
+
+            if (!dragging)
+                return;
+
+            moved = true;
+
+            counter.style.left =
+                `${e.clientX - offsetX}px`;
+
+            counter.style.top =
+                `${e.clientY - offsetY}px`;
+
+            counter.style.right =
+                "auto";
+
+            counter.style.bottom =
+                "auto";
+        }
+    );
+
+    document.addEventListener(
+        "mouseup",
+        async () => {
+
+            if (!dragging)
+                return;
+
+            dragging = false;
+
+            counter.style.cursor =
+                "grab";
+
+            await chrome.storage.local.set({
+                position: {
+                    left:
+                        counter.style.left,
+                    top:
+                        counter.style.top
+                }
+            });
+        }
+    );
+
+    counter.addEventListener(
+        "click",
+        async () => {
+
+            if (moved)
+                return;
+
+            const data =
+                await chrome.storage.local.get(
+                    "count"
+                );
+
+            await chrome.storage.local.set({
+                count:
+                    (data.count || 0) + 1
+            });
+        }
+    );
+
+    chrome.storage.onChanged.addListener(
+        (changes) => {
+
+            if (changes.count) {
+
+                counter.textContent =
+                    changes.count.newValue;
+            }
+
+            if (changes.visible) {
+
+                counter.style.display =
+                    changes.visible.newValue
+                        ? "block"
+                        : "none";
+            }
+        }
+    );
+
+})();
