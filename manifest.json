@@ -1,0 +1,45 @@
+{
+    "manifest_version": 3,
+    "name": "Tally Counter",
+    "version": "1.0",
+    "description": "Simple tally counter with keyboard shortcuts",
+    "permissions": [
+        "storage"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "action": {
+        "default_popup": "popup.html"
+    },
+    "commands": {
+        "increment-counter": {
+            "suggested_key": {
+                "default": "Alt+Shift+9"
+            },
+            "description": "Increment Counter"
+        },
+        "reset-counter": {
+            "suggested_key": {
+                "default": "Alt+Shift+0"
+            },
+            "description": "Reset Counter"
+        },
+        "toggle-counter": {
+            "suggested_key": {
+                "default": "Alt+Shift+8"
+            },
+            "description": "Toggle Counter Visibility"
+        }
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "<all_urls>"
+            ],
+            "js": [
+                "content.js"
+            ]
+        }
+    ]
+}
